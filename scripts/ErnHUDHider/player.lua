@@ -15,82 +15,117 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ]]
-local core              = require("openmw.core")
-local pself             = require("openmw.self")
-local uiInterface       = require("openmw.interfaces").UI
-local types             = require('openmw.types')
+local core                    = require("openmw.core")
+local pself                   = require("openmw.self")
+local util                    = require("openmw.util")
+local uiInterface             = require("openmw.interfaces").UI
+local types                   = require('openmw.types')
 
-local OFF_DELAY_SECONDS = 3
+local OFF_DELAY_SECONDS       = 3
+local TRANSPARENCY_EVENT_NAME = "handleHUDTransparencyChange"
 
-local currentlyVisible  = true
-local offTimer          = OFF_DELAY_SECONDS
-local combatTracker     = {}
+local offTimer                = uiInterface.isHudVisible() and OFF_DELAY_SECONDS or 0
+local combatTracker           = {}
 
-local healthStat        = pself.type.stats.dynamic.health(pself)
-local lastHealth        = healthStat.current
-local magickaStat       = pself.type.stats.dynamic.magicka(pself)
-local lastMagicka       = magickaStat.current
-local fatigueStat       = pself.type.stats.dynamic.fatigue(pself)
-local lastFatigue       = fatigueStat.current
+local healthStat              = pself.type.stats.dynamic.health(pself)
+local lastHealth              = healthStat.current
+local magickaStat             = pself.type.stats.dynamic.magicka(pself)
+local lastMagicka             = magickaStat.current
+local fatigueStat             = pself.type.stats.dynamic.fatigue(pself)
+local lastFatigue             = fatigueStat.current
+
+local function desiredAlpha()
+    return util.clamp(offTimer / OFF_DELAY_SECONDS, 0, 1)
+end
+
+local function dprint(msg)
+    print(msg)
+end
 
 local function desiredVisibility()
     if next(combatTracker) ~= nil then
+        dprint("in combat")
         return true
     end
     if types.Actor.getStance(pself) ~= types.Actor.STANCE.Nothing then
+        dprint("hands up")
         return true
     end
     if ((2 * healthStat.current) < healthStat.base) or (healthStat.current ~= lastHealth) then
         lastHealth = healthStat.current
+        dprint("health change or low")
         return true
     end
     if magickaStat.current ~= lastMagicka then
         lastMagicka = magickaStat.current
+        dprint("magicka change")
         return true
     end
     if ((2 * fatigueStat.current) < fatigueStat.base) and (fatigueStat.current ~= lastFatigue) then
         lastFatigue = fatigueStat.current
+        dprint("fatigue change and low")
         return true
     end
+    --[[if (uiInterface.getMode() == uiInterface.MODE.Interface) then
+        dprint("ui up")
+        return true
+    end]]
+    dprint("should hide")
+    return false
 end
 
 local function show()
-    if not currentlyVisible then
+    if not uiInterface.isHudVisible() then
+        dprint("showing")
         uiInterface.setHudVisibility(true)
+        pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = desiredAlpha() })
     end
-    currentlyVisible = true
 end
 local function hide()
-    if currentlyVisible then
+    if uiInterface.isHudVisible() then
+        dprint("hiding")
         uiInterface.setHudVisibility(false)
+        pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = desiredAlpha() })
     end
-    currentlyVisible = false
 end
 
 local function onUpdate(dt)
-    if core.isWorldPaused() then
-        return
-    end
     local desiredVisible = desiredVisibility()
+    local currentlyVisible = uiInterface.isHudVisible()
     if currentlyVisible and desiredVisible then
         offTimer = OFF_DELAY_SECONDS
         show()
     elseif (not currentlyVisible) and (not desiredVisible) then
+        offTimer = 0
         hide()
     elseif currentlyVisible and (not desiredVisible) then
         offTimer = offTimer - dt
         if offTimer < 0 then
-            pself:sendEvent("hideHUD", { progress = 1 })
             hide()
         else
-            pself:sendEvent("hideHUD", { progress = (OFF_DELAY_SECONDS - offTimer) / OFF_DELAY_SECONDS })
             show()
         end
     elseif (not currentlyVisible) and desiredVisible then
-        pself:sendEvent("showHUD", { progress = 1 })
+        offTimer = OFF_DELAY_SECONDS
         show()
     end
 end
+
+--- override the UI interface so I can intercept show/hide commands.
+--- this way other mods can call setHudVisibility() on every frame and work normally
+local uiOverride = {}
+for k, v in pairs(uiInterface) do
+    uiOverride[k] = v
+end
+uiOverride.setHudVisibility = function(showHud)
+    if showHud then
+        offTimer = OFF_DELAY_SECONDS
+        show()
+    end
+    -- ignore requests to turn off the HUD
+end
+
+
 
 return {
     eventHandlers = {
@@ -104,5 +139,7 @@ return {
     },
     engineHandlers = {
         onUpdate = onUpdate
-    }
+    },
+    interfaceName = "UI",
+    interface = uiOverride,
 }
