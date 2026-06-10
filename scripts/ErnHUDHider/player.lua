@@ -18,21 +18,69 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 local core                    = require("openmw.core")
 local pself                   = require("openmw.self")
 local util                    = require("openmw.util")
+local async                   = require("openmw.async")
 local uiInterface             = require("openmw.interfaces").UI
+local interfaces              = require("openmw.interfaces")
 local types                   = require('openmw.types')
+local storage                 = require('openmw.storage')
 
-local OFF_DELAY_SECONDS       = 3
+local MOD_NAME                = "ErnHUDHider"
+local OFF_DELAY_SECONDS       = 4
 local TRANSPARENCY_EVENT_NAME = "HUDTransparencyChange"
 
-local offTimer                = uiInterface.isHudVisible() and OFF_DELAY_SECONDS or 0
-local combatTracker           = {}
+--- settings
 
-local healthStat              = pself.type.stats.dynamic.health(pself)
-local lastHealth              = healthStat.current
-local magickaStat             = pself.type.stats.dynamic.magicka(pself)
-local lastMagicka             = magickaStat.current
-local fatigueStat             = pself.type.stats.dynamic.fatigue(pself)
-local lastFatigue             = fatigueStat.current
+local minFatigue              = { "0%", "25%", "50%", "75%" }
+local settingsSection         = storage.playerSection('Settings' .. MOD_NAME)
+
+local settingTemplate         = {
+    key = 'Settings' .. MOD_NAME,
+    page = MOD_NAME,
+    l10n = MOD_NAME,
+    name = MOD_NAME,
+    permanentStorage = true,
+    settings = {
+        {
+            key = "minimumFatigueToShow",
+            name = "minimumFatigueToShow_name",
+            description = "minimumFatigueToShow_description",
+            argument = { items = minFatigue, l10n = MOD_NAME },
+            default = minFatigue[1],
+            renderer = "select",
+        }
+    }
+}
+
+interfaces.Settings.registerPage {
+    key  = MOD_NAME,
+    name = MOD_NAME,
+    l10n = MOD_NAME,
+}
+
+interfaces.Settings.registerGroup(settingTemplate)
+
+local fatigueThreshold
+
+local function updateFatigueThreshold()
+    fatigueThreshold = tonumber(settingsSection:get("minimumFatigueToShow"):sub(1, -2))
+end
+
+settingsSection:subscribe(async:callback(function(_, key)
+    updateFatigueThreshold()
+end))
+updateFatigueThreshold()
+
+--- actual mod
+
+local offTimer      = uiInterface.isHudVisible() and OFF_DELAY_SECONDS or 0
+local combatTracker = {}
+
+local healthStat    = pself.type.stats.dynamic.health(pself)
+local lastHealth    = healthStat.current
+local magickaStat   = pself.type.stats.dynamic.magicka(pself)
+local lastMagicka   = magickaStat.current
+local fatigueStat   = pself.type.stats.dynamic.fatigue(pself)
+local lastFatigue   = fatigueStat.current
 
 local function easeInQuart(x)
     return x * x * x * x
@@ -43,7 +91,7 @@ local function desiredAlpha()
 end
 
 local function dprint(msg)
-    print(msg)
+    --print(msg)
 end
 
 local function desiredVisibility()
@@ -65,10 +113,14 @@ local function desiredVisibility()
         dprint("magicka change")
         return true
     end
-    if ((2 * fatigueStat.current) < fatigueStat.base) and (fatigueStat.current ~= lastFatigue) then
-        lastFatigue = fatigueStat.current
-        dprint("fatigue change and low")
-        return true
+
+    if (fatigueStat.current ~= lastFatigue) then
+        local currentFatiguePct = math.ceil(100 * fatigueStat.current / fatigueStat.base)
+        if (currentFatiguePct < fatigueThreshold) then
+            lastFatigue = fatigueStat.current
+            dprint("fatigue change and low")
+            return true
+        end
     end
     --[[if (uiInterface.getMode() == uiInterface.MODE.Interface) then
         dprint("ui up")
@@ -126,6 +178,7 @@ uiOverride.setHudVisibility = function(showHud)
     if showHud then
         offTimer = OFF_DELAY_SECONDS
         show()
+        pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = 1 })
     end
     -- ignore requests to turn off the HUD
 end

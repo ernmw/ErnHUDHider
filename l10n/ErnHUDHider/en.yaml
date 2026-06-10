@@ -1,0 +1,7 @@
+ErnHUDHider: "HUD Hider"
+minimumFatigueToShow_name: "Fatigue Threshold"
+minimumFatigueToShow_description: "Only show the HUD due to Fatigue changes if current Fatigue is below this threshold."
+0%: "0%"
+25%: "25%"
+50%: "50%"
+75%: "75%"
