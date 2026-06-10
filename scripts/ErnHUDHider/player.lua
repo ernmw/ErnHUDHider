@@ -22,7 +22,7 @@ local uiInterface             = require("openmw.interfaces").UI
 local types                   = require('openmw.types')
 
 local OFF_DELAY_SECONDS       = 3
-local TRANSPARENCY_EVENT_NAME = "handleHUDTransparencyChange"
+local TRANSPARENCY_EVENT_NAME = "HUDTransparencyChange"
 
 local offTimer                = uiInterface.isHudVisible() and OFF_DELAY_SECONDS or 0
 local combatTracker           = {}
@@ -34,8 +34,12 @@ local lastMagicka             = magickaStat.current
 local fatigueStat             = pself.type.stats.dynamic.fatigue(pself)
 local lastFatigue             = fatigueStat.current
 
+local function easeInQuart(x)
+    return x * x * x * x
+end
+
 local function desiredAlpha()
-    return util.clamp(offTimer / OFF_DELAY_SECONDS, 0, 1)
+    return 1 - easeInQuart(1 - util.clamp(offTimer / OFF_DELAY_SECONDS, 0, 1))
 end
 
 local function dprint(msg)
@@ -78,14 +82,12 @@ local function show()
     if not uiInterface.isHudVisible() then
         dprint("showing")
         uiInterface.setHudVisibility(true)
-        pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = desiredAlpha() })
     end
 end
 local function hide()
     if uiInterface.isHudVisible() then
         dprint("hiding")
         uiInterface.setHudVisibility(false)
-        pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = desiredAlpha() })
     end
 end
 
@@ -102,11 +104,14 @@ local function onUpdate(dt)
         offTimer = offTimer - dt
         if offTimer < 0 then
             hide()
+            pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = 0 })
         else
+            pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = desiredAlpha() })
             show()
         end
     elseif (not currentlyVisible) and desiredVisible then
         offTimer = OFF_DELAY_SECONDS
+        pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = 1 })
         show()
     end
 end
