@@ -62,6 +62,12 @@ local settingTemplate         = {
         description = "showSneak_description",
         default = false,
         renderer = "checkbox",
+    }, {
+        key = "ignoreVanillaHUD",
+        name = "ignoreVanillaHUD_name",
+        description = "ignoreVanillaHUD_description",
+        default = false,
+        renderer = "checkbox",
     }
     }
 }
@@ -77,11 +83,13 @@ interfaces.Settings.registerGroup(settingTemplate)
 local fatigueThreshold
 local offDelay
 local showSneak
+local ignoreVanillaHUD
 
 local function updateSettingsCache()
     fatigueThreshold = tonumber(settingsSection:get("minimumFatigueToShow"):sub(1, -2))
     offDelay = settingsSection:get("offDelay")
     showSneak = settingsSection:get("showSneak")
+    ignoreVanillaHUD = settingsSection:get("ignoreVanillaHUD")
 end
 
 settingsSection:subscribe(async:callback(function(_, key)
@@ -90,6 +98,8 @@ end))
 updateSettingsCache()
 
 --- actual mod
+
+local showing       = uiInterface.isHudVisible()
 
 local offTimer      = uiInterface.isHudVisible() and offDelay or 0
 local combatTracker = {}
@@ -157,17 +167,21 @@ local function show()
         dprint("showing")
         uiInterface.setHudVisibility(true)
     end
+    showing = true
 end
 local function hide()
     if uiInterface.isHudVisible() then
         dprint("hiding")
-        uiInterface.setHudVisibility(false)
+        if not ignoreVanillaHUD then
+            uiInterface.setHudVisibility(false)
+        end
     end
+    showing = false
 end
 
 local function onUpdate(dt)
     local desiredVisible = desiredVisibility()
-    local currentlyVisible = uiInterface.isHudVisible()
+    local currentlyVisible = showing
     if currentlyVisible and desiredVisible then
         offTimer = offDelay
         show()
