@@ -25,7 +25,6 @@ local types                   = require('openmw.types')
 local storage                 = require('openmw.storage')
 
 local MOD_NAME                = "ErnHUDHider"
-local OFF_DELAY_SECONDS       = 4
 local TRANSPARENCY_EVENT_NAME = "HUDTransparencyChange"
 
 --- settings
@@ -47,7 +46,23 @@ local settingTemplate         = {
             argument = { items = minFatigue, l10n = MOD_NAME },
             default = minFatigue[1],
             renderer = "select",
+        }, {
+        key = "offDelay",
+        name = "offDelay_name",
+        description = "offDelay_description",
+        default = 4.0,
+        renderer = "number",
+        argument = {
+            integer = false,
+            min = 0,
         }
+    }, {
+        key = "showSneak",
+        name = "showSneak_name",
+        description = "showSneak_description",
+        default = false,
+        renderer = "checkbox",
+    }
     }
 }
 
@@ -60,19 +75,23 @@ interfaces.Settings.registerPage {
 interfaces.Settings.registerGroup(settingTemplate)
 
 local fatigueThreshold
+local offDelay
+local showSneak
 
-local function updateFatigueThreshold()
+local function updateSettingsCache()
     fatigueThreshold = tonumber(settingsSection:get("minimumFatigueToShow"):sub(1, -2))
+    offDelay = settingsSection:get("offDelay")
+    showSneak = settingsSection:get("showSneak")
 end
 
 settingsSection:subscribe(async:callback(function(_, key)
-    updateFatigueThreshold()
+    updateSettingsCache()
 end))
-updateFatigueThreshold()
+updateSettingsCache()
 
 --- actual mod
 
-local offTimer      = uiInterface.isHudVisible() and OFF_DELAY_SECONDS or 0
+local offTimer      = uiInterface.isHudVisible() and offDelay or 0
 local combatTracker = {}
 
 local healthStat    = pself.type.stats.dynamic.health(pself)
@@ -87,7 +106,7 @@ local function easeInQuart(x)
 end
 
 local function desiredAlpha()
-    return 1 - easeInQuart(1 - util.clamp(offTimer / OFF_DELAY_SECONDS, 0, 1))
+    return 1 - easeInQuart(1 - util.clamp(offTimer / offDelay, 0, 1))
 end
 
 local function dprint(msg)
@@ -95,6 +114,9 @@ local function dprint(msg)
 end
 
 local function desiredVisibility()
+    if showSneak and pself.controls.sneak then
+        return true
+    end
     if next(combatTracker) ~= nil then
         dprint("in combat")
         return true
@@ -103,21 +125,21 @@ local function desiredVisibility()
         dprint("hands up")
         return true
     end
-    if ((2 * healthStat.current) < healthStat.base) or (healthStat.current ~= lastHealth) then
-        lastHealth = healthStat.current
+    if ((2 * healthStat.current) < healthStat.base) or (math.floor(healthStat.current) ~= lastHealth) then
+        lastHealth = math.floor(healthStat.current)
         dprint("health change or low")
         return true
     end
-    if magickaStat.current ~= lastMagicka then
-        lastMagicka = magickaStat.current
+    if math.floor(magickaStat.current) ~= lastMagicka then
+        lastMagicka = math.floor(magickaStat.current)
         dprint("magicka change")
         return true
     end
 
-    if (fatigueStat.current ~= lastFatigue) then
+    if (math.floor(fatigueStat.current) ~= lastFatigue) then
         local currentFatiguePct = math.ceil(100 * fatigueStat.current / fatigueStat.base)
         if (currentFatiguePct < fatigueThreshold) then
-            lastFatigue = fatigueStat.current
+            lastFatigue = math.floor(fatigueStat.current)
             dprint("fatigue change and low")
             return true
         end
@@ -147,7 +169,7 @@ local function onUpdate(dt)
     local desiredVisible = desiredVisibility()
     local currentlyVisible = uiInterface.isHudVisible()
     if currentlyVisible and desiredVisible then
-        offTimer = OFF_DELAY_SECONDS
+        offTimer = offDelay
         show()
     elseif (not currentlyVisible) and (not desiredVisible) then
         offTimer = 0
@@ -162,7 +184,7 @@ local function onUpdate(dt)
             show()
         end
     elseif (not currentlyVisible) and desiredVisible then
-        offTimer = OFF_DELAY_SECONDS
+        offTimer = offDelay
         pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = 1 })
         show()
     end
@@ -176,7 +198,7 @@ for k, v in pairs(uiInterface) do
 end
 uiOverride.setHudVisibility = function(showHud)
     if showHud then
-        offTimer = OFF_DELAY_SECONDS
+        offTimer = offDelay
         show()
         pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = 1 })
     end

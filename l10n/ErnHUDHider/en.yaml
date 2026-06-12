@@ -5,3 +5,7 @@ minimumFatigueToShow_description: "Only show the HUD due to Fatigue changes if c
 25%: "25%"
 50%: "50%"
 75%: "75%"
+offDelay_name: "Off Delay"
+offDelay_description: "Duration, in seconds, to fade the HUD out."
+showSneak_name: "Show While Sneaking"
+showSneak_description: "Enable to show the HUD while sneaking."
