@@ -21,8 +21,9 @@ local util                    = require("openmw.util")
 local async                   = require("openmw.async")
 local uiInterface             = require("openmw.interfaces").UI
 local interfaces              = require("openmw.interfaces")
-local types                   = require('openmw.types')
-local storage                 = require('openmw.storage')
+local types                   = require("openmw.types")
+local storage     = require("openmw.storage")
+local camera     = require("openmw.camera")
 
 local MOD_NAME                = "ErnHUDHider"
 local TRANSPARENCY_EVENT_NAME = "HUDTransparencyChange"
@@ -124,6 +125,9 @@ local function dprint(msg)
 end
 
 local function desiredVisibility()
+    if interfaces.UI.getMode() ~= nil then
+        return true
+    end
     if showSneak and pself.controls.sneak then
         return true
     end
@@ -179,6 +183,39 @@ local function hide()
     showing = false
 end
 
+local lastLookedAt = nil
+local function updateTooltip()
+    if not interfaces.UTKTooltips then
+        return
+    end
+    local showTT = true
+    if ignoreVanillaHUD then
+        showTT = false
+    end
+    if interfaces.UI.getMode() ~= nil then
+        showTT = false
+    end
+    if showing then
+        showTT = false
+    end
+    local target = nil
+    if showTT then
+        target = camera.getFocusRay().hitObject
+    end
+
+    if target == lastLookedAt then
+        -- do nothing
+    elseif target then
+        interfaces.UTKTooltips.setTooltip {
+            object = target,
+            observer = pself,
+        }
+    else
+        interfaces.UTKTooltips.setTooltip(nil)
+    end
+    lastLookedAt = target
+end
+
 local function onUpdate(dt)
     local desiredVisible = desiredVisibility()
     local currentlyVisible = showing
@@ -202,6 +239,8 @@ local function onUpdate(dt)
         pself:sendEvent(TRANSPARENCY_EVENT_NAME, { alpha = 1 })
         show()
     end
+
+    updateTooltip()
 end
 
 --- override the UI interface so I can intercept show/hide commands.
