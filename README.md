@@ -7,8 +7,11 @@ The HUD pops up when:
 - Your health changes, or while your health is less than 50%.
 - Your magicka changes.
 - Your fatigue changes, and is currently under configurable threshold.
+- You have a UI window open.
 
 Works with all modded HUDs that respect `isHudVisible()`.
+
+If you have the [(OpenMW) UI Toolkit](https://www.nexusmods.com/morrowind/mods/60303) installed, then you'll see tooltips even when the HUD is down.
 
 ## Installing
 
