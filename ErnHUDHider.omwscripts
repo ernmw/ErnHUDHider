@@ -1,2 +1,3 @@
+PLAYER:scripts/ErnHUDHider/ownership.lua
 PLAYER:scripts/ErnHUDHider/player.lua
 PLAYER:scripts/ErnHUDHider/notification.lua

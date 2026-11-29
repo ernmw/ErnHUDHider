@@ -22,6 +22,7 @@ local async                   = require("openmw.async")
 local uiInterface             = require("openmw.interfaces").UI
 local interfaces              = require("openmw.interfaces")
 local types                   = require("openmw.types")
+local ui = require("openmw.ui")
 local storage     = require("openmw.storage")
 local camera     = require("openmw.camera")
 
@@ -45,7 +46,7 @@ local settingTemplate         = {
             name = "minimumFatigueToShow_name",
             description = "minimumFatigueToShow_description",
             argument = { items = minFatigue, l10n = MOD_NAME },
-            default = minFatigue[1],
+            default = minFatigue[3],
             renderer = "select",
         }, {
         key = "offDelay",
@@ -69,6 +70,12 @@ local settingTemplate         = {
         description = "ignoreVanillaHUD_description",
         default = false,
         renderer = "checkbox",
+    }, {
+        key = "showCrosshair",
+        name = "showCrosshair_name",
+        description = "showCrosshair_description",
+        default = true,
+        renderer = "checkbox",
     }
     }
 }
@@ -85,12 +92,14 @@ local fatigueThreshold
 local offDelay
 local showSneak
 local ignoreVanillaHUD
+local showCrosshair
 
 local function updateSettingsCache()
     fatigueThreshold = tonumber(settingsSection:get("minimumFatigueToShow"):sub(1, -2))
     offDelay = settingsSection:get("offDelay")
     showSneak = settingsSection:get("showSneak")
     ignoreVanillaHUD = settingsSection:get("ignoreVanillaHUD")
+    showCrosshair = settingsSection:get("showCrosshair")
 end
 
 settingsSection:subscribe(async:callback(function(_, key)
@@ -172,6 +181,7 @@ local function show()
         dprint("showing")
         uiInterface.setHudVisibility(true)
     end
+    interfaces.ErnHUDHiderOwnership.clearCache()
     showing = true
 end
 local function hide()
@@ -184,8 +194,37 @@ local function hide()
     showing = false
 end
 
+
+local white = util.color.rgb(1, 1, 1)
+local red = util.color.rgb(1, 0, 0)
+local crosshair = ui.create {
+    layer = 'HUD',
+    type = ui.TYPE.Image,
+    props = {
+        resource = ui.texture { path = "textures/target.dds" },
+        relativePosition = util.vector2(0.5, 0.5),
+        anchor = util.vector2(0.5, 0.5),
+        size = util.vector2(26, 26),
+        color = white,
+        visible = false,
+    },
+}
+
+local function updateCrosshair(object)
+    if (not showCrosshair) or (object == nil) or (object.type == types.Static) then
+        object = nil
+    end
+    crosshair.layout.props.visible = object ~= nil
+    if interfaces.ErnHUDHiderOwnership.isOwned(object) then
+        crosshair.layout.props.color = red
+    else
+        crosshair.layout.props.color = white
+    end
+    crosshair:update()
+end
+
 local lastLookedAt = nil
-local function updateTooltip()
+local function updateTooltip(dt)
     if not interfaces.UTKTooltips then
         return
     end
@@ -211,8 +250,10 @@ local function updateTooltip()
             object = target,
             observer = pself,
         }
+        updateCrosshair(target)
     else
         interfaces.UTKTooltips.setTooltip(nil)
+        updateCrosshair(target)
     end
     lastLookedAt = target
 end
