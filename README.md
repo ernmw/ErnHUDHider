@@ -15,6 +15,8 @@ If you have the [(OpenMW) UI Toolkit](https://www.nexusmods.com/morrowind/mods/6
 
 You'll continue to get "Your journal has been updated." notifications, as well as some notifications sent by other lua mods, while your HUD is hidden. Displaying notifications from lua mods only works if they are sent via an event, rather than the `ui` package directly.
 
+You can configure whether or not to show the crosshair while the HUD is hidden. If you do, it will only show up when over an interactable object.
+
 ## Installing
 
 Extract to your `mods/` folder. In your `openmw.cfg` file, add these lines in the correct spots:
