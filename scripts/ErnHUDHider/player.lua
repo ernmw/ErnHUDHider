@@ -100,6 +100,7 @@ updateSettingsCache()
 
 --- actual mod
 
+---@type boolean
 local showing       = uiInterface.isHudVisible()
 
 local offTimer      = uiInterface.isHudVisible() and offDelay or 0
@@ -257,8 +258,6 @@ uiOverride.setHudVisibility = function(showHud)
     end
     -- ignore requests to turn off the HUD
 end
-
-
 
 return {
     eventHandlers = {

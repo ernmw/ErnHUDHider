@@ -13,6 +13,8 @@ Works with all modded HUDs that respect `isHudVisible()`.
 
 If you have the [(OpenMW) UI Toolkit](https://www.nexusmods.com/morrowind/mods/60303) installed, then you'll see tooltips even when the HUD is down.
 
+You'll continue to get "Your journal has been updated." notifications, as well as some notifications sent by other lua mods, while your HUD is hidden. Displaying notifications from lua mods only works if they are sent via an event, rather than the `ui` package directly.
+
 ## Installing
 
 Extract to your `mods/` folder. In your `openmw.cfg` file, add these lines in the correct spots:
