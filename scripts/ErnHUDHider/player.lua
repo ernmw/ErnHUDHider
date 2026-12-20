@@ -59,6 +59,12 @@ local settingTemplate         = {
             min = 0,
         }
     }, {
+        key = "ignoreDialogueWindow",
+        name = "ignoreDialogueWindow_name",
+        description = "ignoreDialogueWindow_description",
+        default = true,
+        renderer = "checkbox",
+    }, {
         key = "showSneak",
         name = "showSneak_name",
         description = "showSneak_description",
@@ -93,6 +99,7 @@ local offDelay
 local showSneak
 local ignoreVanillaHUD
 local showCrosshair
+local ignoreDialogueWindow
 
 local function updateSettingsCache()
     fatigueThreshold = tonumber(settingsSection:get("minimumFatigueToShow"):sub(1, -2))
@@ -100,6 +107,7 @@ local function updateSettingsCache()
     showSneak = settingsSection:get("showSneak")
     ignoreVanillaHUD = settingsSection:get("ignoreVanillaHUD")
     showCrosshair = settingsSection:get("showCrosshair")
+    ignoreDialogueWindow = settingsSection:get("ignoreDialogueWindow")
 end
 
 settingsSection:subscribe(async:callback(function(_, key)
@@ -135,7 +143,10 @@ local function dprint(msg)
 end
 
 local function desiredVisibility()
-    if interfaces.UI.getMode() ~= nil then
+    local uiMode = interfaces.UI.getMode()
+    if ignoreDialogueWindow and uiMode == "Dialogue" then
+        -- no-op
+    elseif uiMode ~= nil then
         return true
     end
     if showSneak and pself.controls.sneak then
