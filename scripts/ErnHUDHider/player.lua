@@ -65,6 +65,12 @@ local settingTemplate         = {
         default = true,
         renderer = "checkbox",
     }, {
+        key = "showTooltips",
+        name = "showTooltips_name",
+        description = "showTooltips_description",
+        default = true,
+        renderer = "checkbox",
+    }, {
         key = "showSneak",
         name = "showSneak_name",
         description = "showSneak_description",
@@ -100,6 +106,7 @@ local showSneak
 local ignoreVanillaHUD
 local showCrosshair
 local ignoreDialogueWindow
+local showTooltips
 
 local function updateSettingsCache()
     fatigueThreshold = tonumber(settingsSection:get("minimumFatigueToShow"):sub(1, -2))
@@ -108,6 +115,7 @@ local function updateSettingsCache()
     ignoreVanillaHUD = settingsSection:get("ignoreVanillaHUD")
     showCrosshair = settingsSection:get("showCrosshair")
     ignoreDialogueWindow = settingsSection:get("ignoreDialogueWindow")
+    showTooltips = settingsSection:get("showTooltips")
 end
 
 settingsSection:subscribe(async:callback(function(_, key)
@@ -225,7 +233,7 @@ local function updateCrosshair(object)
     if (not showCrosshair) or (object == nil) or (object.type == types.Static) then
         object = nil
     end
-    crosshair.layout.props.visible = object ~= nil
+    crosshair.layout.props.visible = showTooltips and (object ~= nil)
     if interfaces.ErnHUDHiderOwnership.isOwned(object) then
         crosshair.layout.props.color = red
     else
@@ -237,6 +245,9 @@ end
 local lastLookedAt = nil
 local function updateTooltip(dt)
     if not interfaces.UTKTooltips then
+        return
+    end
+    if not showTooltips then
         return
     end
     local showTT = true
